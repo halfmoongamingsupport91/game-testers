@@ -59,7 +59,7 @@ footer{margin-top:16px;color:var(--soft);font-size:13px;text-align:center}
     </div>
   </fieldset>
   <label class="consent"><input type="checkbox" name="consent">
-    <span>My email is only used to send test invites and updates. No ads, no tracking, never sold. The form is delivered by FormSubmit.</span>
+    <span>My email is only used to send test invites and updates. No ads, no tracking, never sold. It is encrypted before it leaves your phone.</span>
   </label>
   <input class="pot" type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
   <button id="b" type="submit">Sign me up</button>
@@ -73,7 +73,8 @@ footer{margin-top:16px;color:var(--soft);font-size:13px;text-align:center}
 <footer>Half Moon Gaming</footer>
 </main>
 <script>
-var ENDPOINT = "__ENDPOINT__";
+var ENDPOINT = "https://ntfy.sh/hmg-signup-36b1b3156edfa79ecb3ffed7200176e7";
+var PUBKEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsetRVYnkJ65iJFHSE3Ur1DeBukzneZA6St2PDbwaQlbzzp0x24192W3mldEce45+Jafq9iyX+OzHrKLshk9q1lYtA8Ca9SHIEGetvVtqtDmevAxQ4cx0LxwEdLeeyjw6+slueg8no2jRnHuegYrrGMDoOlv1cdtieg5Sst9ximLLUoJfF+8K9CcKTKfwMrOIcuv4JC+xhbafGZHsPHbXvQoeLesg1RCyNAG3L+9ZRHPcfQDgAe232mCnpCkssclOBQ0qEAGfD+TKClT1mMP0oxLMMuxAZFH7oREq+hXBiZKtkHbZsR1dUTcCWdw88KuAOQNeBhsskNomf9QdWJ+A3QIDAQAB";
 var TF = {"Wickbound": "https://testflight.apple.com/join/ZtGkfdSN", "Corner Deck": "https://testflight.apple.com/join/Pa135mp2"};
 var f = document.getElementById("f"), m = document.getElementById("m"), b = document.getElementById("b");
 f.addEventListener("submit", function (e) {
@@ -86,16 +87,24 @@ f.addEventListener("submit", function (e) {
   if (!games.length) { m.textContent = "Pick at least one game."; return; }
   if (!dev) { m.textContent = "Pick iPhone or Android."; return; }
   if (!f.consent.checked) { m.textContent = "Please tick the consent box."; return; }
+  if (f._honey.value) { thanks(games, dev); return; }
   b.disabled = true; b.textContent = "Sending...";
-  fetch(ENDPOINT, {
-    method: "POST",
-    headers: {"Content-Type": "application/json", "Accept": "application/json"},
-    body: JSON.stringify({_subject: "HMG tester signup", _captcha: "false", _template: "table", _honey: f._honey.value,
-      signup_email: email, signup_name: f.name.value.trim(), signup_games: games.join(" + "), signup_device: dev, signup_consent: "yes"})
-  }).then(function (r) { return r.json().then(function (j) { if (!r.ok || String(j.success) !== "true") throw new Error(); }); })
-    .then(function () { thanks(games, dev); })
+  seal({email: email, name: f.elements.namedItem("name").value.trim(), games: games, device: dev, consent: "yes"})
+    .then(function (box) { return fetch(ENDPOINT, {method: "POST", body: box, referrerPolicy: "no-referrer"}); })
+    .then(function (r) { if (!r.ok) throw new Error(); thanks(games, dev); })
     .catch(function () { b.disabled = false; b.textContent = "Sign me up"; m.textContent = "That did not send. Check your connection and try again."; });
 });
+// The signup is encrypted here, in the browser; only the developer's computer can read it.
+function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+async function seal(obj) {
+  var der = Uint8Array.from(atob(PUBKEY), function (c) { return c.charCodeAt(0); });
+  var pub = await crypto.subtle.importKey("spki", der, {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
+  var key = await crypto.subtle.generateKey({name: "AES-GCM", length: 256}, true, ["encrypt"]);
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  var data = await crypto.subtle.encrypt({name: "AES-GCM", iv: iv}, key, new TextEncoder().encode(JSON.stringify(obj)));
+  var wrapped = await crypto.subtle.encrypt({name: "RSA-OAEP"}, pub, await crypto.subtle.exportKey("raw", key));
+  return JSON.stringify({k: b64(wrapped), i: b64(iv), d: b64(data)});
+}
 function thanks(games, dev) {
   var n = document.getElementById("next");
   function p(t) { var el = document.createElement("p"); el.textContent = t; n.appendChild(el); }
