@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Become a tester - Half Moon Gaming</title>
+<style>
+:root{--bg:#0b1230;--card:#13224d;--line:#2c4080;--ink:#e6eeff;--soft:#a9bde8;--gold:#ffd666}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+main{max-width:480px;margin:0 auto;padding:28px 16px 40px}
+h1{margin:0 0 4px;font-size:28px;color:var(--gold)}
+.sub{margin:0 0 18px;color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+label.f{display:block;font-weight:600;margin:0 0 14px}
+label.f small{font-weight:400;color:var(--soft)}
+input[type=text],input[type=email]{width:100%;margin-top:6px;padding:12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:#0b1230;color:var(--ink)}
+fieldset{border:0;margin:0 0 14px;padding:0}
+legend{font-weight:600;margin-bottom:6px;padding:0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.pick{flex:1 1 140px;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.pick input{width:20px;height:20px;accent-color:#ffd666}
+.consent{display:flex;gap:10px;align-items:flex-start;margin:4px 0 16px;color:var(--soft);font-size:14px}
+.consent input{width:22px;height:22px;flex:none;accent-color:#ffd666}
+button{width:100%;min-height:52px;border:0;border-radius:12px;background:var(--gold);color:#101733;font-size:17px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}
+.msg{color:#ff9d9d;min-height:22px;margin:10px 0 0}
+.hide{display:none}
+.pot{position:absolute;left:-9999px}
+a.tf{display:block;margin:10px 0;padding:14px;border-radius:12px;background:var(--gold);color:#101733;font-weight:700;text-align:center;text-decoration:none}
+footer{margin-top:16px;color:var(--soft);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>Become a tester</h1>
+<p class="sub">Try Wickbound and Underdog: Corner Deck early. Free, by Half Moon Gaming.</p>
+
+<form id="f" class="card" novalidate>
+  <label class="f">Name <small>(optional)</small>
+    <input type="text" name="name" maxlength="60" autocomplete="name">
+  </label>
+  <label class="f">Email <small>(Android: use your Google Play Gmail. iPhone: use your Apple ID email.)</small>
+    <input type="email" name="email" maxlength="120" required autocomplete="email" inputmode="email">
+  </label>
+  <fieldset>
+    <legend>Which game?</legend>
+    <div class="row">
+      <label class="pick"><input type="checkbox" name="game" value="Wickbound">Wickbound</label>
+      <label class="pick"><input type="checkbox" name="game" value="Corner Deck">Corner Deck</label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Your phone</legend>
+    <div class="row">
+      <label class="pick"><input type="radio" name="device" value="iPhone">iPhone</label>
+      <label class="pick"><input type="radio" name="device" value="Android">Android</label>
+    </div>
+  </fieldset>
+  <label class="consent"><input type="checkbox" name="consent">
+    <span>My email is only used to send test invites and updates. No ads, no tracking, never sold. The form is delivered by FormSubmit.</span>
+  </label>
+  <input class="pot" type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <button id="b" type="submit">Sign me up</button>
+  <p class="msg" id="m" role="alert"></p>
+</form>
+
+<div id="done" class="card hide">
+  <h2 style="margin:0 0 8px;color:#ffd666">Thank you, you're on the list.</h2>
+  <div id="next"></div>
+</div>
+<footer>Half Moon Gaming</footer>
+</main>
+<script>
+var ENDPOINT = "__ENDPOINT__";
+var TF = {"Wickbound": "https://testflight.apple.com/join/ZtGkfdSN", "Corner Deck": "https://testflight.apple.com/join/Pa135mp2"};
+var f = document.getElementById("f"), m = document.getElementById("m"), b = document.getElementById("b");
+f.addEventListener("submit", function (e) {
+  e.preventDefault();
+  var email = f.email.value.trim();
+  var games = Array.prototype.filter.call(f.querySelectorAll("[name=game]"), function (x) { return x.checked; }).map(function (x) { return x.value; });
+  var dev = (f.querySelector("[name=device]:checked") || {}).value;
+  m.textContent = "";
+  if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[A-Za-z]{2,}$/.test(email)) { m.textContent = "Please enter a valid email address."; return; }
+  if (!games.length) { m.textContent = "Pick at least one game."; return; }
+  if (!dev) { m.textContent = "Pick iPhone or Android."; return; }
+  if (!f.consent.checked) { m.textContent = "Please tick the consent box."; return; }
+  b.disabled = true; b.textContent = "Sending...";
+  fetch(ENDPOINT, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "Accept": "application/json"},
+    body: JSON.stringify({_subject: "HMG tester signup", _captcha: "false", _template: "table", _honey: f._honey.value,
+      signup_email: email, signup_name: f.name.value.trim(), signup_games: games.join(" + "), signup_device: dev, signup_consent: "yes"})
+  }).then(function (r) { return r.json().then(function (j) { if (!r.ok || String(j.success) !== "true") throw new Error(); }); })
+    .then(function () { thanks(games, dev); })
+    .catch(function () { b.disabled = false; b.textContent = "Sign me up"; m.textContent = "That did not send. Check your connection and try again."; });
+});
+function thanks(games, dev) {
+  var n = document.getElementById("next");
+  function p(t) { var el = document.createElement("p"); el.textContent = t; n.appendChild(el); }
+  var links = dev === "iPhone" ? games.filter(function (g) { return TF[g]; }) : [];
+  if (links.length) {
+    p("You can start now with Apple's free TestFlight app:");
+    links.forEach(function (g) { var a = document.createElement("a"); a.className = "tf"; a.href = TF[g]; a.rel = "noreferrer"; a.textContent = "Get " + g + " on TestFlight"; n.appendChild(a); });
+  } else {
+    p("We'll email you your invite soon.");
+  }
+  f.classList.add("hide");
+  document.getElementById("done").classList.remove("hide");
+}
+</script>
+</body>
+</html>
